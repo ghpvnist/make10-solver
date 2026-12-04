@@ -491,6 +491,87 @@
       border-top: 1px solid var(--border);
       line-height: 1.5;
     }
+
+    /* Photo Mode 4-Corner Perspective Modal */
+    .photo-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 12, 10, 0.88);
+      backdrop-filter: blur(6px);
+      display: none;
+      place-items: center;
+      z-index: 90;
+      padding: 14px;
+    }
+    .photo-modal-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      max-width: 980px;
+      width: 100%;
+      max-height: 95vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+    }
+    .photo-modal-head {
+      padding: 13px 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .photo-modal-head h3 { font-size: 15.5px; font-weight: 700; }
+    .photo-modal-head p { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .photo-modal-body {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #0b0f0d;
+      padding: 12px;
+      min-height: 260px;
+      overflow: hidden;
+    }
+    .photo-canvas {
+      max-width: 100%;
+      max-height: 66vh;
+      border-radius: 8px;
+      touch-action: none;
+      cursor: crosshair;
+      user-select: none;
+      display: block;
+    }
+    .photo-modal-foot {
+      padding: 12px 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .dim-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .dim-inputs input {
+      width: 52px;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 13px;
+      font-weight: 600;
+      text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -499,7 +580,7 @@
       <div class="brand-badge">10</div>
       <div>
         <h1>Make 10 Solver</h1>
-        <p>100% client-side browser OCR + multi-threaded Web Worker solver (&lt;30s)</p>
+        <p>100% client-side browser OCR + Photo Mode + parallel Web Worker solver (&lt;30s)</p>
       </div>
     </div>
 
@@ -511,8 +592,10 @@
         <button class="pill-btn" data-time="22000">22s Max</button>
       </div>
       <button class="btn" id="btnSample">Load Sample Board</button>
-      <button class="btn btn-primary" id="btnUpload">Upload Image</button>
+      <button class="btn" id="btnPhotoUpload" title="Upload or take a camera photo and align the 4 grid corners">Photo Mode</button>
+      <button class="btn btn-primary" id="btnUpload">Upload / Photo</button>
       <input type="file" id="fileInput" accept="image/*" hidden />
+      <input type="file" id="photoFileInput" accept="image/*" hidden />
     </div>
   </header>
 
@@ -520,9 +603,12 @@
     <div class="stage-col">
       <!-- Upload / Paste Dropzone -->
       <div class="dropzone" id="dropzone">
-        <h2>Drop a Make 10 screenshot, or press <span class="kbd">⌘V</span> / <span class="kbd">Ctrl+V</span></h2>
-        <p>Automatically detects the grid, extracts every digit in ~0.2s, and computes a step-by-step clear sequence.</p>
-        <button class="btn btn-primary" id="btnDropSample">Try Uploaded Sample Screenshot</button>
+        <h2>Drop a screenshot or camera photo, or press <span class="kbd">⌘V</span> / <span class="kbd">Ctrl+V</span></h2>
+        <p>Direct screenshots auto-detect in ~70ms. Camera photos automatically open 4-corner perspective unwrap with auto-snap!</p>
+        <div style="display:flex; gap:10px; justify-content:center; flex-wrap:wrap;">
+          <button class="btn btn-primary" id="btnDropSample">Try Sample Screenshot</button>
+          <button class="btn" id="btnDropPhoto">Align Camera Photo (4 Corners)</button>
+        </div>
       </div>
 
       <!-- Stats Bar -->
@@ -563,6 +649,7 @@
               <button class="pill-btn active" id="viewGridBtn">Grid View</button>
               <button class="pill-btn" id="viewImgBtn">Screenshot Overlay</button>
             </div>
+            <button class="btn" id="btnAlignCorners" title="Re-align the 4 perspective corners on this image">Align Corners</button>
             <button class="btn" id="btnEditMode" title="Click any cell to fix a digit">Edit Digits</button>
             <button class="btn btn-primary" id="btnResolve" style="display:none;">Re-Solve</button>
           </div>
@@ -603,7 +690,7 @@
       </div>
       <div class="step-list" id="stepList">
         <div style="color:var(--muted); font-size:13px; padding:18px 12px; text-align:center;">
-          Upload or paste a screenshot to see every drag box step by step.
+          Upload a screenshot or camera photo to see every drag box step by step.
         </div>
       </div>
       <div class="shortcuts-hint">
@@ -611,6 +698,34 @@
       </div>
     </aside>
   </main>
+
+  <!-- Photo Mode 4-Corner Perspective Unwarp Modal -->
+  <div class="photo-modal" id="photoModal">
+    <div class="photo-modal-card">
+      <div class="photo-modal-head">
+        <div>
+          <h3>Photo Mode — Align the 4 Corners of the Tile Grid</h3>
+          <p id="photoModalHint">Drag the 4 glowing corner handles onto the outer edges of the grid (auto-snap fine-tunes alignment automatically).</p>
+        </div>
+        <button class="btn" id="btnPhotoClose">✕ Cancel</button>
+      </div>
+      <div class="photo-modal-body">
+        <canvas class="photo-canvas" id="photoCanvas"></canvas>
+      </div>
+      <div class="photo-modal-foot">
+        <div class="dim-inputs">
+          <span>Grid size:</span>
+          <label>Rows <input type="number" id="photoRows" min="4" max="16" value="9" /></label>
+          <span>×</span>
+          <label>Cols <input type="number" id="photoCols" min="4" max="24" value="18" /></label>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button class="btn" id="btnPhotoReset">Reset Corners</button>
+          <button class="btn btn-primary" id="btnPhotoSolve">Warp &amp; Solve ▶</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <div class="loading-overlay" id="loadingOverlay">
     <div class="loading-box">
@@ -624,7 +739,9 @@
   <script src="./extractor.js"></script>
   <script>
     let state = {
+      rawImageSrc: null,
       imageDataUrl: null,
+      lastCorners: null,
       extracted: null,
       grid: null,
       solution: null,
@@ -648,14 +765,23 @@
       });
     });
 
-    // Upload / Drop / Paste
+    // Upload / Photo / Drop / Paste
     $('btnUpload').addEventListener('click', () => $('fileInput').click());
+    $('btnPhotoUpload').addEventListener('click', () => $('photoFileInput').click());
+    $('btnDropPhoto').addEventListener('click', (e) => {
+      e.stopPropagation();
+      $('photoFileInput').click();
+    });
     $('dropzone').addEventListener('click', (e) => {
-      if (e.target.id === 'btnDropSample') return;
+      if (e.target.id === 'btnDropSample' || e.target.id === 'btnDropPhoto') return;
       $('fileInput').click();
     });
     $('fileInput').addEventListener('change', (e) => {
-      if (e.target.files[0]) handleFile(e.target.files[0]);
+      if (e.target.files[0]) handleFile(e.target.files[0], false);
+      e.target.value = '';
+    });
+    $('photoFileInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0], true);
       e.target.value = '';
     });
 
@@ -673,17 +799,296 @@
     });
     $('dropzone').addEventListener('drop', (e) => {
       const f = e.dataTransfer.files[0];
-      if (f) handleFile(f);
+      if (f) handleFile(f, false);
     });
 
     window.addEventListener('paste', (e) => {
       const items = e.clipboardData?.items || [];
       for (const item of items) {
         if (item.type.startsWith('image/')) {
-          handleFile(item.getAsFile());
+          handleFile(item.getAsFile(), false);
           return;
         }
       }
+    });
+
+    // =========================================================================
+    // Photo Mode: 4-Corner Perspective Alignment Modal (Touch + Mouse + Loupe)
+    // =========================================================================
+    const photoState = {
+      imgEl: null,
+      src: null,
+      corners: null, // [[x,y], [x,y], [x,y], [x,y]] in natural image pixels: TL, TR, BR, BL
+      draggingIdx: -1,
+      scale: 1,
+    };
+
+    function defaultQuadForImage(w, h) {
+      return [
+        [w * 0.12, h * 0.18],
+        [w * 0.88, h * 0.18],
+        [w * 0.88, h * 0.85],
+        [w * 0.12, h * 0.85],
+      ];
+    }
+
+    async function openPhotoModal(src, hintMsg, initialCorners = null) {
+      stopAutoPlay();
+      hideLoading();
+      try {
+        const imgEl = await loadImageElement(src);
+        photoState.imgEl = imgEl;
+        photoState.src = src;
+        photoState.draggingIdx = -1;
+        photoState.corners = initialCorners
+          ? initialCorners.map((p) => [p[0], p[1]])
+          : defaultQuadForImage(imgEl.naturalWidth, imgEl.naturalHeight);
+        if (hintMsg) $('photoModalHint').textContent = hintMsg;
+        else $('photoModalHint').textContent = 'Drag the 4 glowing corner handles onto the outer edges of the tile grid (auto-snap fine-tunes alignment automatically).';
+        $('photoModal').style.display = 'grid';
+        requestAnimationFrame(renderPhotoCanvas);
+      } catch (err) {
+        alert('Error loading photo: ' + err.message);
+      }
+    }
+
+    function closePhotoModal() {
+      $('photoModal').style.display = 'none';
+      photoState.draggingIdx = -1;
+    }
+
+    function renderPhotoCanvas() {
+      const img = photoState.imgEl;
+      if (!img) return;
+      const canvas = $('photoCanvas');
+      const dpr = window.devicePixelRatio || 1;
+      const maxW = Math.min(920, window.innerWidth - 56);
+      const maxH = Math.max(240, window.innerHeight * 0.64);
+      const scale = Math.min(maxW / img.naturalWidth, maxH / img.naturalHeight, 1);
+      photoState.scale = scale;
+
+      const cssW = Math.round(img.naturalWidth * scale);
+      const cssH = Math.round(img.naturalHeight * scale);
+      canvas.style.width = cssW + 'px';
+      canvas.style.height = cssH + 'px';
+      canvas.width = Math.round(cssW * dpr);
+      canvas.height = Math.round(cssH * dpr);
+
+      const ctx = canvas.getContext('2d');
+      ctx.save();
+      ctx.scale(dpr, dpr);
+
+      // Draw photo
+      ctx.drawImage(img, 0, 0, cssW, cssH);
+
+      const pts = photoState.corners.map(([x, y]) => [x * scale, y * scale]);
+
+      // Dim region outside the 4-corner quad
+      ctx.save();
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.beginPath();
+      ctx.rect(0, 0, cssW, cssH);
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      ctx.lineTo(pts[3][0], pts[3][1]);
+      ctx.lineTo(pts[2][0], pts[2][1]);
+      ctx.lineTo(pts[1][0], pts[1][1]);
+      ctx.closePath();
+      ctx.fill('evenodd');
+      ctx.restore();
+
+      // Draw live projective R x C grid lines inside the quad!
+      const R = Math.max(4, Math.min(16, parseInt($('photoRows').value, 10) || 9));
+      const C = Math.max(4, Math.min(24, parseInt($('photoCols').value, 10) || 18));
+      try {
+        const H = window.solveHomography([[0, 0], [C, 0], [C, R], [0, R]], pts);
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.52)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        for (let r = 1; r < R; r++) {
+          const p0 = window.applyHomography(H, 0, r);
+          const p1 = window.applyHomography(H, C, r);
+          ctx.moveTo(p0[0], p0[1]);
+          ctx.lineTo(p1[0], p1[1]);
+        }
+        for (let c = 1; c < C; c++) {
+          const p0 = window.applyHomography(H, c, 0);
+          const p1 = window.applyHomography(H, c, R);
+          ctx.moveTo(p0[0], p0[1]);
+          ctx.lineTo(p1[0], p1[1]);
+        }
+        ctx.stroke();
+      } catch (_) {}
+
+      // Outer quad border
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0][0], pts[0][1]);
+      for (let i = 1; i < 4; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+      ctx.closePath();
+      ctx.stroke();
+
+      // Draw 4 draggable corner handles
+      const labels = ['TL', 'TR', 'BR', 'BL'];
+      pts.forEach(([x, y], i) => {
+        const active = i === photoState.draggingIdx;
+        ctx.beginPath();
+        ctx.arc(x, y, active ? 15 : 12, 0, Math.PI * 2);
+        ctx.fillStyle = active ? 'rgba(251, 191, 36, 0.92)' : 'rgba(52, 211, 153, 0.88)';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#062117';
+        ctx.stroke();
+
+        ctx.fillStyle = '#062117';
+        ctx.font = 'bold 9.5px ui-monospace, SFMono-Regular, monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(labels[i], x, y);
+      });
+
+      // 2.5x Circular Magnifier Loupe while dragging a corner (super helpful on touchscreens!)
+      if (photoState.draggingIdx >= 0) {
+        const [nx, ny] = photoState.corners[photoState.draggingIdx];
+        const [cx, cy] = pts[photoState.draggingIdx];
+        const loupeR = 58;
+        const zoom = 2.5;
+        // Position loupe in the opposite corner of the canvas so finger/cursor never covers it
+        const lx = cx < cssW * 0.5 ? cssW - loupeR - 14 : loupeR + 14;
+        const ly = cy < cssH * 0.5 ? cssH - loupeR - 14 : loupeR + 14;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+        ctx.closePath();
+        ctx.clip();
+
+        ctx.fillStyle = '#000';
+        ctx.fillRect(lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2);
+
+        const srcSpan = (loupeR * 2) / (scale * zoom);
+        ctx.drawImage(
+          img,
+          nx - srcSpan / 2, ny - srcSpan / 2, srcSpan, srcSpan,
+          lx - loupeR, ly - loupeR, loupeR * 2, loupeR * 2
+        );
+
+        // Crosshair inside loupe
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(lx - loupeR, ly); ctx.lineTo(lx + loupeR, ly);
+        ctx.moveTo(lx, ly - loupeR); ctx.lineTo(lx, ly + loupeR);
+        ctx.stroke();
+        ctx.restore();
+
+        // Loupe ring border
+        ctx.beginPath();
+        ctx.arc(lx, ly, loupeR, 0, Math.PI * 2);
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function canvasEventToNatural(e) {
+      const canvas = $('photoCanvas');
+      const rect = canvas.getBoundingClientRect();
+      const x = (e.clientX - rect.left) / photoState.scale;
+      const y = (e.clientY - rect.top) / photoState.scale;
+      const img = photoState.imgEl;
+      return [
+        Math.max(0, Math.min(img.naturalWidth, x)),
+        Math.max(0, Math.min(img.naturalHeight, y)),
+      ];
+    }
+
+    $('photoCanvas').addEventListener('pointerdown', (e) => {
+      if (!photoState.corners) return;
+      const [nx, ny] = canvasEventToNatural(e);
+      let bestIdx = -1, bestDist = Infinity;
+      const hitRadius = 32 / photoState.scale;
+      photoState.corners.forEach(([cx, cy], i) => {
+        const d = Math.hypot(nx - cx, ny - cy);
+        if (d < hitRadius && d < bestDist) { bestDist = d; bestIdx = i; }
+      });
+      if (bestIdx >= 0) {
+        photoState.draggingIdx = bestIdx;
+        $('photoCanvas').setPointerCapture(e.pointerId);
+        renderPhotoCanvas();
+      }
+    });
+
+    $('photoCanvas').addEventListener('pointermove', (e) => {
+      if (photoState.draggingIdx < 0) return;
+      photoState.corners[photoState.draggingIdx] = canvasEventToNatural(e);
+      renderPhotoCanvas();
+    });
+
+    const endPhotoDrag = () => {
+      if (photoState.draggingIdx >= 0) {
+        photoState.draggingIdx = -1;
+        renderPhotoCanvas();
+      }
+    };
+    $('photoCanvas').addEventListener('pointerup', endPhotoDrag);
+    $('photoCanvas').addEventListener('pointercancel', endPhotoDrag);
+
+    $('photoRows').addEventListener('input', renderPhotoCanvas);
+    $('photoCols').addEventListener('input', renderPhotoCanvas);
+    $('btnPhotoClose').addEventListener('click', closePhotoModal);
+    $('btnPhotoReset').addEventListener('click', () => {
+      if (!photoState.imgEl) return;
+      photoState.corners = defaultQuadForImage(photoState.imgEl.naturalWidth, photoState.imgEl.naturalHeight);
+      renderPhotoCanvas();
+    });
+
+    $('btnPhotoSolve').addEventListener('click', async () => {
+      if (!photoState.imgEl || !photoState.corners) return;
+      const R = Math.max(4, Math.min(16, parseInt($('photoRows').value, 10) || 9));
+      const C = Math.max(4, Math.min(24, parseInt($('photoCols').value, 10) || 18));
+      const imgEl = photoState.imgEl;
+      const corners = photoState.corners.map((p) => [p[0], p[1]]);
+      const rawSrc = photoState.src;
+      closePhotoModal();
+
+      const workers = Math.max(2, Math.min(8, navigator.hardwareConcurrency || 4));
+      showLoading('Unwarping photo & solving...', `Auto-snapping grid + running ${workers} browser workers`);
+      try {
+        const extracted = await window.extractBoardFromQuad(imgEl, corners, R, C);
+        state.rawImageSrc = rawSrc;
+        state.lastCorners = extracted.snapped_corners || corners;
+        state.imageDataUrl = extracted.warped_data_url || rawSrc;
+        state.extracted = extracted;
+        state.grid = extracted.grid.map((r) => [...r]);
+        state.editMode = false;
+        $('btnEditMode').textContent = 'Edit Digits';
+        $('btnResolve').style.display = 'none';
+
+        const solution = await solveGridInWorkers(state.grid, state.timeMs);
+        state.solution = solution;
+        state.step = 0;
+        renderAll();
+      } catch (err) {
+        alert('Photo extraction error: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    });
+
+    $('btnAlignCorners').addEventListener('click', () => {
+      const src = state.rawImageSrc || state.imageDataUrl;
+      if (!src) return;
+      let initCorners = state.lastCorners;
+      if (!initCorners && state.extracted && state.rawImageSrc === state.imageDataUrl) {
+        const ext = state.extracted;
+        const x0 = ext.col_bounds[0][0], x1 = ext.col_bounds[ext.cols - 1][1];
+        const y0 = ext.row_bounds[0][0], y1 = ext.row_bounds[ext.rows - 1][1];
+        initCorners = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+      }
+      openPhotoModal(src, 'Adjust the 4 corners onto the outer tile edges, then click Warp & Solve.', initCorners);
     });
 
     let activeWorkers = [];
@@ -779,15 +1184,23 @@
     $('btnSample').addEventListener('click', loadSample);
     $('btnDropSample').addEventListener('click', (e) => { e.stopPropagation(); loadSample(); });
 
-    function handleFile(file) {
+    function handleFile(file, forcePhotoMode = false) {
       const reader = new FileReader();
-      reader.onload = () => processImageSrc(reader.result);
+      reader.onload = () => {
+        if (forcePhotoMode) {
+          openPhotoModal(reader.result);
+        } else {
+          processImageSrc(reader.result);
+        }
+      };
       reader.readAsDataURL(file);
     }
 
     async function processImageSrc(src) {
       stopAutoPlay();
+      state.rawImageSrc = src;
       state.imageDataUrl = src;
+      state.lastCorners = null;
       state.editMode = false;
       $('btnEditMode').textContent = 'Edit Digits';
       $('btnResolve').style.display = 'none';
@@ -795,7 +1208,25 @@
       showLoading('Extracting grid & solving puzzle...', `Starting ${workers} parallel browser workers (${(state.timeMs / 1000).toFixed(0)}s budget)`);
       try {
         const imgEl = await loadImageElement(src);
-        const extracted = await window.extractBoardFromImageElement(imgEl);
+        let extracted;
+        try {
+          extracted = await window.extractBoardFromImageElement(imgEl);
+        } catch (autoErr) {
+          // Camera photo / tilted screen / cluttered background -> automatically open 4-corner Photo Mode!
+          openPhotoModal(
+            src,
+            'Camera photo or tilted board detected — drag the 4 glowing corners onto the outer edges of the tile grid, then click Warp & Solve!'
+          );
+          return;
+        }
+        // If auto-detection produced a suspiciously small or low-confidence grid, also offer 4-corner Photo Mode automatically
+        if (extracted.rows < 5 || extracted.cols < 8 || (extracted.avg_confidence !== undefined && extracted.avg_confidence < 0.62)) {
+          openPhotoModal(
+            src,
+            'Image looks like a tilted photo — drag the 4 corners onto the outer edges of the tile grid for accurate perspective unwrap!'
+          );
+          return;
+        }
         state.extracted = extracted;
         state.grid = extracted.grid.map((r) => [...r]);
         const solution = await solveGridInWorkers(state.grid, state.timeMs);
@@ -1279,6 +1710,10 @@
     });
 
     window.addEventListener('keydown', (e) => {
+      if ($('photoModal').style.display === 'grid') {
+        if (e.key === 'Escape') closePhotoModal();
+        return;
+      }
       if (!state.solution || e.target.tagName === 'INPUT') return;
       if (e.code === 'Space' || e.code === 'ArrowRight') {
         e.preventDefault();
@@ -1300,6 +1735,7 @@
     });
 
     window.addEventListener('resize', () => {
+      if ($('photoModal').style.display === 'grid') renderPhotoCanvas();
       if (state.solution) renderStep();
     });
   </script>
