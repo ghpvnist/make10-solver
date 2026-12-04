@@ -1,0 +1,1235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Make 10 Solver — Step-by-Step Guide</title>
+  <style>
+    :root {
+      --bg: #0f1412;
+      --surface: #171f1c;
+      --surface-2: #1f2a26;
+      --border: #2c3b35;
+      --text: #eef4f0;
+      --muted: #8fa399;
+      --accent: #34d399;
+      --accent-2: #fbbf24;
+      --danger: #f87171;
+      --tile-bg: #6b7768;
+      --tile-cleared: #1b2420;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-badge {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #34d399, #059669);
+      color: #062117;
+      font-weight: 800;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 2px 12px rgba(52, 211, 153, 0.3);
+    }
+    .brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+    .brand p { font-size: 12px; color: var(--muted); }
+
+    .controls-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pill-group {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 9px;
+      padding: 3px;
+    }
+    .pill-btn {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      padding: 6px 11px;
+      font-size: 12px;
+      font-weight: 600;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .pill-btn.active {
+      background: var(--surface-2);
+      color: var(--accent);
+    }
+    .btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s;
+    }
+    .btn:hover:not(:disabled) { border-color: var(--accent); color: #fff; }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--accent);
+      color: #052016;
+      border-color: var(--accent);
+    }
+    .btn-primary:hover:not(:disabled) { background: #4ade80; color: #052016; }
+
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 310px;
+      gap: 18px;
+      padding: 18px 24px 24px;
+      max-width: 1480px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 1040px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .stage-col {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      min-width: 0;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border);
+      border-radius: 16px;
+      background: var(--surface);
+      padding: 46px 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--accent);
+      background: #182721;
+    }
+    .dropzone h2 { font-size: 18px; margin-bottom: 8px; }
+    .dropzone p { color: var(--muted); font-size: 13.5px; margin-bottom: 18px; }
+    .dropzone .kbd {
+      display: inline-block;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 2px 7px;
+      font-size: 12px;
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Stats bar */
+    .stats-bar {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+      gap: 10px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .stat-val { font-size: 19px; font-weight: 700; margin-top: 2px; }
+    .stat-sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .accent { color: var(--accent); }
+    .amber { color: var(--accent-2); }
+
+    .note-banner {
+      background: rgba(251, 191, 36, 0.1);
+      border: 1px solid rgba(251, 191, 36, 0.35);
+      color: #fde68a;
+      border-radius: 10px;
+      padding: 9px 14px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      display: none;
+    }
+    .note-banner.success {
+      background: rgba(52, 211, 153, 0.12);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #a7f3d0;
+    }
+
+    /* Board Container */
+    .board-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .board-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .step-callout {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .eq-badge {
+      background: rgba(52, 211, 153, 0.16);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+      color: var(--accent);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 13px;
+    }
+
+    .board-viewport {
+      position: relative;
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: #121815;
+      border-radius: 10px;
+      padding: 16px;
+      overflow: hidden;
+      min-height: 320px;
+    }
+
+    /* Clean Grid View */
+    .grid-wrap {
+      position: relative;
+      display: inline-block;
+      user-select: none;
+    }
+    .tile-grid {
+      display: grid;
+      gap: 4px;
+    }
+    .tile {
+      width: 42px;
+      height: 42px;
+      border-radius: 6px;
+      background: var(--tile-bg);
+      color: #f3f7f2;
+      font-weight: 700;
+      font-size: 18px;
+      display: grid;
+      place-items: center;
+      position: relative;
+      transition: background 0.16s, opacity 0.16s, transform 0.14s;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+    }
+    @media (max-width: 1280px) {
+      .tile { width: 35px; height: 35px; font-size: 15px; }
+    }
+    .tile.cleared {
+      background: rgba(255, 255, 255, 0.025);
+      color: transparent;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.03);
+    }
+    .tile.in-box-empty {
+      background: rgba(52, 211, 153, 0.14);
+      box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.25);
+    }
+    .tile.in-step {
+      background: #059669;
+      color: #ffffff;
+      box-shadow: 0 0 0 2px #6ee7b7, 0 0 16px rgba(52, 211, 153, 0.55);
+      transform: scale(1.05);
+      z-index: 2;
+    }
+    @keyframes clearPop {
+      0% { background: #34d399; transform: scale(1.08); opacity: 0.95; }
+      100% { background: rgba(255, 255, 255, 0.025); transform: scale(0.92); opacity: 1; }
+    }
+    .tile.just-cleared {
+      animation: clearPop 0.36s ease-out;
+    }
+    .tile.leftover {
+      background: #5c3333;
+      color: #fecaca;
+      box-shadow: inset 0 0 0 1px rgba(248, 113, 113, 0.5);
+    }
+    .tile.editable {
+      cursor: pointer;
+    }
+    .tile.editable:hover {
+      outline: 2px solid var(--accent-2);
+    }
+    .tile.uncertain {
+      outline: 2px solid var(--accent-2);
+    }
+
+    .grid-overlay-svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      overflow: visible;
+    }
+    @keyframes dashMove {
+      to { stroke-dashoffset: -24; }
+    }
+    .drag-box-rect-bg {
+      fill: rgba(52, 211, 153, 0.16);
+      stroke: rgba(52, 211, 153, 0.45);
+      stroke-width: 6;
+    }
+    .drag-box-rect {
+      fill: none;
+      stroke: #34d399;
+      stroke-width: 3;
+      stroke-dasharray: 8 4;
+      animation: dashMove 0.7s linear infinite;
+      filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.7));
+    }
+    .drag-arrow {
+      stroke: #fbbf24;
+      stroke-width: 2.5;
+      stroke-linecap: round;
+      opacity: 0.92;
+    }
+    .drag-sum-pill {
+      position: absolute;
+      z-index: 8;
+      pointer-events: none;
+      background: #064e3b;
+      color: #ecfdf5;
+      border: 1.5px solid #34d399;
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      white-space: nowrap;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+      transform: translate(-50%, -100%);
+      display: none;
+    }
+
+    /* Image Overlay View */
+    .img-overlay-wrap {
+      position: relative;
+      display: none;
+      max-width: 100%;
+    }
+    .img-overlay-wrap img {
+      display: block;
+      max-width: 100%;
+      max-height: 520px;
+      border-radius: 8px;
+    }
+    .img-overlay-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+    }
+
+    /* Playback bar */
+    .playback-bar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+    }
+    .scrubber {
+      flex: 1;
+      min-width: 160px;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .speed-control {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .speed-control input { width: 76px; accent-color: var(--accent); }
+
+    /* Sidebar Steps */
+    .sidebar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      max-height: calc(100vh - 108px);
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 13px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .step-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .step-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      font-size: 12.5px;
+      transition: all 0.12s;
+    }
+    .step-item:hover { background: var(--surface-2); }
+    .step-item.done { opacity: 0.48; }
+    .step-item.active {
+      background: rgba(52, 211, 153, 0.14);
+      border-color: rgba(52, 211, 153, 0.55);
+      opacity: 1;
+    }
+    .step-num {
+      font-weight: 700;
+      color: var(--accent);
+      width: 28px;
+      flex-shrink: 0;
+    }
+    .step-coords {
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-size: 11.5px;
+    }
+    .step-eq {
+      font-family: ui-monospace, SFMono-Regular, monospace;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .loading-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 15, 13, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      place-items: center;
+      z-index: 100;
+    }
+    .loading-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 26px 34px;
+      text-align: center;
+      min-width: 280px;
+    }
+    .spinner {
+      width: 34px;
+      height: 34px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+      margin: 0 auto 14px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .shortcuts-hint {
+      font-size: 11.5px;
+      color: var(--muted);
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-badge">10</div>
+      <div>
+        <h1>Make 10 Solver</h1>
+        <p>Instant screenshot OCR + multi-threaded C++ step-by-step solver (&lt;30s)</p>
+      </div>
+    </div>
+
+    <div class="controls-top">
+      <div class="pill-group" title="Solver time budget (always under 30s)">
+        <button class="pill-btn" data-time="3000">3s Fast</button>
+        <button class="pill-btn active" data-time="6000">6s Balanced</button>
+        <button class="pill-btn" data-time="12000">12s Deep</button>
+        <button class="pill-btn" data-time="22000">22s Max</button>
+      </div>
+      <button class="btn" id="btnSample">Load Sample Board</button>
+      <button class="btn btn-primary" id="btnUpload">Upload Image</button>
+      <input type="file" id="fileInput" accept="image/*" hidden />
+    </div>
+  </header>
+
+  <main>
+    <div class="stage-col">
+      <!-- Upload / Paste Dropzone -->
+      <div class="dropzone" id="dropzone">
+        <h2>Drop a Make 10 screenshot, or press <span class="kbd">⌘V</span> / <span class="kbd">Ctrl+V</span></h2>
+        <p>Automatically detects the grid, extracts every digit in ~0.2s, and computes a step-by-step clear sequence.</p>
+        <button class="btn btn-primary" id="btnDropSample">Try Uploaded Sample Screenshot</button>
+      </div>
+
+      <!-- Stats Bar -->
+      <div class="stats-bar" id="statsBar" style="display:none;">
+        <div class="stat-card">
+          <div class="stat-label">Tiles Cleared</div>
+          <div class="stat-val accent" id="statCleared">—</div>
+          <div class="stat-sub" id="statPct">—</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Moves</div>
+          <div class="stat-val" id="statMoves">—</div>
+          <div class="stat-sub" id="statStepProgress">Step 0 / 0</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Theoretical Max</div>
+          <div class="stat-val amber" id="statTheo">—</div>
+          <div class="stat-sub" id="statBoardSum">Board sum: —</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Runtime</div>
+          <div class="stat-val" id="statTime">—</div>
+          <div class="stat-sub" id="statTimeSplit">OCR + Solve</div>
+        </div>
+      </div>
+
+      <div class="note-banner" id="noteBanner"></div>
+
+      <!-- Interactive Board -->
+      <div class="board-card" id="boardCard">
+        <div class="board-toolbar">
+          <div class="step-callout">
+            <span id="stepTitle">Ready — press Space or Next</span>
+            <span class="eq-badge" id="stepEq" style="display:none;"></span>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <div class="pill-group">
+              <button class="pill-btn active" id="viewGridBtn">Grid View</button>
+              <button class="pill-btn" id="viewImgBtn">Screenshot Overlay</button>
+            </div>
+            <button class="btn" id="btnEditMode" title="Click any cell to fix a digit">Edit Digits</button>
+            <button class="btn btn-primary" id="btnResolve" style="display:none;">Re-Solve</button>
+          </div>
+        </div>
+
+        <div class="board-viewport">
+          <div class="grid-wrap" id="gridWrap">
+            <div class="tile-grid" id="tileGrid"></div>
+            <svg class="grid-overlay-svg" id="gridOverlaySvg"></svg>
+            <div class="drag-sum-pill" id="dragSumPill"></div>
+          </div>
+          <div class="img-overlay-wrap" id="imgOverlayWrap">
+            <img id="sourceImg" alt="Game screenshot" />
+            <canvas class="img-overlay-canvas" id="imgOverlayCanvas"></canvas>
+          </div>
+        </div>
+
+        <div class="playback-bar">
+          <button class="btn" id="btnReset" title="Reset (R)">⏮</button>
+          <button class="btn" id="btnPrev" title="Previous (←)">◀ Prev</button>
+          <button class="btn btn-primary" id="btnNext" title="Clear highlighted box & go next (Space / →)">Clear Box &amp; Next ▶</button>
+          <button class="btn" id="btnPlay" title="Auto-play (P)">▶ Auto</button>
+          <input type="range" class="scrubber" id="scrubber" min="0" max="0" value="0" />
+          <div class="speed-control">
+            <span>Speed</span>
+            <input type="range" id="speedSlider" min="350" max="2500" step="50" value="1100" />
+            <span id="speedLabel">1.1s</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step-by-step Sidebar -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <span>Step-by-Step Boxes</span>
+        <span style="color:var(--muted); font-weight:500;" id="sidebarCount">0 moves</span>
+      </div>
+      <div class="step-list" id="stepList">
+        <div style="color:var(--muted); font-size:13px; padding:18px 12px; text-align:center;">
+          Upload or paste a screenshot to see every drag box step by step.
+        </div>
+      </div>
+      <div class="shortcuts-hint">
+        <strong>Shortcuts:</strong> <kbd>Space</kbd> / <kbd>→</kbd> Next · <kbd>←</kbd> Prev · <kbd>P</kbd> Auto-play · <kbd>R</kbd> Reset · <kbd>V</kbd> Toggle Overlay · <kbd>⌘V</kbd> Paste New
+      </div>
+    </aside>
+  </main>
+
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loading-box">
+      <div class="spinner"></div>
+      <div id="loadingText" style="font-weight:600; font-size:15px;">Extracting digits &amp; solving...</div>
+      <div id="loadingSub" style="color:var(--muted); font-size:12.5px; margin-top:6px;">Running 12-thread C++ search</div>
+    </div>
+  </div>
+
+  <script>
+    let state = {
+      imageDataUrl: null,
+      extracted: null,
+      grid: null,
+      solution: null,
+      step: 0,           // 0 = before move 1 (highlighting move 1); step == moves.length = finished
+      viewMode: 'grid',  // 'grid' | 'image'
+      editMode: false,
+      timeMs: 6000,
+      playing: false,
+      playTimer: null,
+      playSpeedMs: 1100,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    // Time budget pills
+    document.querySelectorAll('[data-time]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-time]').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.timeMs = parseInt(btn.dataset.time, 10);
+      });
+    });
+
+    // Upload / Drop / Paste
+    $('btnUpload').addEventListener('click', () => $('fileInput').click());
+    $('dropzone').addEventListener('click', (e) => {
+      if (e.target.id === 'btnDropSample') return;
+      $('fileInput').click();
+    });
+    $('fileInput').addEventListener('change', (e) => {
+      if (e.target.files[0]) handleFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach((ev) => {
+      $('dropzone').addEventListener(ev, (e) => {
+        e.preventDefault();
+        $('dropzone').classList.add('dragover');
+      });
+    });
+    ['dragleave', 'drop'].forEach((ev) => {
+      $('dropzone').addEventListener(ev, (e) => {
+        e.preventDefault();
+        $('dropzone').classList.remove('dragover');
+      });
+    });
+    $('dropzone').addEventListener('drop', (e) => {
+      const f = e.dataTransfer.files[0];
+      if (f) handleFile(f);
+    });
+
+    window.addEventListener('paste', (e) => {
+      const items = e.clipboardData?.items || [];
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          handleFile(item.getAsFile());
+          return;
+        }
+      }
+    });
+
+    async function loadSample() {
+      showLoading('Loading sample board...', 'Running OCR + C++ solver');
+      try {
+        const res = await fetch('/api/sample');
+        const data = await res.json();
+        if (data.error) throw new Error(data.error);
+        await processImageDataUrl(data.image);
+      } catch (err) {
+        alert('Error: ' + err.message);
+        hideLoading();
+      }
+    }
+    $('btnSample').addEventListener('click', loadSample);
+    $('btnDropSample').addEventListener('click', (e) => { e.stopPropagation(); loadSample(); });
+
+    function handleFile(file) {
+      const reader = new FileReader();
+      reader.onload = () => processImageDataUrl(reader.result);
+      reader.readAsDataURL(file);
+    }
+
+    async function processImageDataUrl(dataUrl) {
+      stopAutoPlay();
+      state.imageDataUrl = dataUrl;
+      state.editMode = false;
+      $('btnEditMode').classList.remove('active');
+      $('btnResolve').style.display = 'none';
+      showLoading('Extracting grid & solving puzzle...', `Budget: ${(state.timeMs / 1000).toFixed(0)}s (multi-threaded C++)`);
+      try {
+        const res = await fetch('/api/extract_and_solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ image: dataUrl, time_ms: state.timeMs }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Failed to solve');
+        state.extracted = data.extracted;
+        state.grid = data.extracted.grid.map((r) => [...r]);
+        state.solution = data.solution;
+        state.step = 0;
+        renderAll();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    async function resolveEditedGrid() {
+      stopAutoPlay();
+      showLoading('Re-solving edited board...', `Budget: ${(state.timeMs / 1000).toFixed(0)}s`);
+      try {
+        const res = await fetch('/api/solve', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ grid: state.grid, time_ms: state.timeMs }),
+        });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Solver error');
+        state.solution = data;
+        state.step = 0;
+        state.editMode = false;
+        $('btnEditMode').textContent = 'Edit Digits';
+        $('btnResolve').style.display = 'none';
+        renderAll();
+      } catch (err) {
+        alert('Error: ' + err.message);
+      } finally {
+        hideLoading();
+      }
+    }
+
+    function showLoading(title, sub) {
+      $('loadingText').textContent = title;
+      $('loadingSub').textContent = sub;
+      $('loadingOverlay').style.display = 'grid';
+    }
+    function hideLoading() {
+      $('loadingOverlay').style.display = 'none';
+    }
+
+    function renderAll() {
+      $('dropzone').style.display = 'none';
+      $('statsBar').style.display = 'grid';
+      $('boardCard').style.display = 'flex';
+
+      const sol = state.solution;
+      const ext = state.extracted;
+      const pct = sol.total ? ((sol.cleared / sol.total) * 100).toFixed(1) : '0.0';
+      $('statCleared').textContent = `${sol.cleared} / ${sol.total}`;
+      $('statPct').textContent = `${pct}% cleared (${sol.total - sol.cleared} left)`;
+      $('statMoves').textContent = `${sol.moves.length}`;
+      $('statTheo').textContent = `${sol.theoretical_max} / ${sol.total}`;
+      $('statBoardSum').textContent = `Board sum: ${sol.total_sum} (mod 10 = ${sol.total_sum % 10})`;
+      const ocrMs = ext ? ext.elapsed_ms : 0;
+      const totSec = ((ocrMs + sol.elapsed_ms) / 1000).toFixed(2);
+      $('statTime').textContent = `${totSec}s`;
+      $('statTimeSplit').textContent = `OCR ${(ocrMs / 1000).toFixed(2)}s + Solve ${(sol.elapsed_ms / 1000).toFixed(2)}s`;
+
+      // Explanation banner
+      const banner = $('noteBanner');
+      if (sol.cleared === sol.total) {
+        banner.className = 'note-banner success';
+        banner.style.display = 'block';
+        banner.textContent = `Full table clear found! All ${sol.total} tiles cleared in ${sol.moves.length} moves.`;
+      } else if (sol.theoretical_max < sol.total) {
+        banner.className = 'note-banner';
+        banner.style.display = 'block';
+        const modNote = (sol.total_sum % 10 !== 0)
+          ? `total sum is ${sol.total_sum} (not divisible by 10)`
+          : `high digits (6–9) outnumber available small partners (1–4)`;
+        banner.textContent = `Note: A 100% clear is mathematically impossible on this board (${modNote}; even ignoring rectangle geometry, at most ${sol.theoretical_max}/${sol.total} tiles can pair to 10). Showing best ${sol.cleared}/${sol.total} clear.`;
+      } else {
+        banner.style.display = 'none';
+      }
+
+      $('scrubber').max = sol.moves.length;
+      $('sidebarCount').textContent = `${sol.moves.length} moves`;
+
+      // Build source image for overlay mode
+      if (state.imageDataUrl) {
+        $('sourceImg').src = state.imageDataUrl;
+      }
+
+      buildGridDOM();
+      buildSidebar();
+      renderStep();
+    }
+
+    function buildGridDOM() {
+      const R = state.grid.length;
+      const C = state.grid[0].length;
+      const gridEl = $('tileGrid');
+      gridEl.style.gridTemplateColumns = `repeat(${C}, auto)`;
+      gridEl.innerHTML = '';
+
+      const uncertainSet = new Set((state.extracted?.uncertain_cells || []).map(([r, c]) => `${r},${c}`));
+
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'tile';
+          cell.id = `tile-${r}-${c}`;
+          cell.dataset.r = r;
+          cell.dataset.c = c;
+          if (uncertainSet.has(`${r},${c}`)) cell.classList.add('uncertain');
+          cell.textContent = state.grid[r][c] || '';
+          cell.addEventListener('click', () => onTileClick(r, c));
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function onTileClick(r, c) {
+      if (!state.editMode) return;
+      const cur = state.grid[r][c];
+      const inp = prompt(`Set digit at Row ${r + 1}, Col ${c + 1} (1–9, or 0 for empty):`, String(cur));
+      if (inp === null) return;
+      const val = parseInt(inp.trim(), 10);
+      if (Number.isInteger(val) && val >= 0 && val <= 9) {
+        state.grid[r][c] = val;
+        $(`tile-${r}-${c}`).textContent = val || '';
+        $('btnResolve').style.display = 'inline-flex';
+      }
+    }
+
+    function buildSidebar() {
+      const list = $('stepList');
+      list.innerHTML = '';
+      state.solution.moves.forEach((mv, idx) => {
+        const item = document.createElement('div');
+        item.className = 'step-item';
+        item.id = `step-item-${idx}`;
+        const eq = mv.cells.map((c) => c[2]).join('+');
+        item.innerHTML = `
+          <div style="display:flex; align-items:center; gap:6px;">
+            <span class="step-num">#${idx + 1}</span>
+            <span class="step-coords">R${mv.r1 + 1}C${mv.c1 + 1}→R${mv.r2 + 1}C${mv.c2 + 1}</span>
+          </div>
+          <span class="step-eq">${eq}=10</span>
+        `;
+        item.addEventListener('click', () => {
+          stopAutoPlay();
+          state.step = idx;
+          renderStep();
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function computeBoardAtStep(stepIdx) {
+      const alive = state.grid.map((row) => row.map((v) => v > 0));
+      const moves = state.solution.moves;
+      // Rule: everything inside the summed-10 rectangle [r1..r2] x [c1..c2] gets cleared!
+      for (let i = 0; i < stepIdx && i < moves.length; i++) {
+        const mv = moves[i];
+        for (let r = mv.r1; r <= mv.r2; r++) {
+          for (let c = mv.c1; c <= mv.c2; c++) {
+            alive[r][c] = false;
+          }
+        }
+      }
+      return alive;
+    }
+
+    function renderStep(justClearedMove = null) {
+      if (!state.solution) return;
+      const moves = state.solution.moves;
+      const step = state.step;
+      const alive = computeBoardAtStep(step);
+      const R = state.grid.length;
+      const C = state.grid[0].length;
+      const activeMove = step < moves.length ? moves[step] : null;
+      const isFinished = step >= moves.length;
+
+      // Compute all remaining tiles strictly inside the current highlighted rectangle [r1..r2] x [c1..c2]
+      const boxTerms = [];
+      let boxSum = 0;
+      if (activeMove) {
+        for (let r = activeMove.r1; r <= activeMove.r2; r++) {
+          for (let c = activeMove.c1; c <= activeMove.c2; c++) {
+            if (alive[r][c]) {
+              const v = state.grid[r][c];
+              boxTerms.push(v);
+              boxSum += v;
+            }
+          }
+        }
+      }
+
+      const justClearedSet = new Set();
+      if (justClearedMove) {
+        for (let r = justClearedMove.r1; r <= justClearedMove.r2; r++) {
+          for (let c = justClearedMove.c1; c <= justClearedMove.c2; c++) {
+            justClearedSet.add(`${r},${c}`);
+          }
+        }
+      }
+
+      for (let r = 0; r < R; r++) {
+        for (let c = 0; c < C; c++) {
+          const el = $(`tile-${r}-${c}`);
+          if (!el) continue;
+          const isAlive = alive[r][c];
+          const inRect = Boolean(
+            activeMove &&
+            !state.editMode &&
+            r >= activeMove.r1 && r <= activeMove.r2 &&
+            c >= activeMove.c1 && c <= activeMove.c2
+          );
+
+          // Completely clear text on cleared tiles (restore all digits only in Edit Mode)
+          if (state.editMode) {
+            el.textContent = state.grid[r][c] || '';
+          } else {
+            el.textContent = isAlive ? state.grid[r][c] : '';
+          }
+
+          el.classList.toggle('cleared', !state.editMode && !isAlive);
+          el.classList.toggle('in-step', inRect && isAlive);
+          el.classList.toggle('in-box-empty', inRect && !isAlive);
+          el.classList.toggle('leftover', !state.editMode && isFinished && isAlive);
+          el.classList.toggle('editable', state.editMode);
+
+          el.classList.remove('just-cleared');
+          if (!state.editMode && justClearedSet.has(`${r},${c}`) && !isAlive) {
+            void el.offsetWidth; // trigger CSS animation restart
+            el.classList.add('just-cleared');
+          }
+        }
+      }
+
+      // Update header & callout
+      $('scrubber').value = step;
+      $('statStepProgress').textContent = isFinished
+        ? `Finished (${moves.length} / ${moves.length})`
+        : `Step ${step + 1} / ${moves.length}`;
+      if (activeMove) {
+        const eq = boxTerms.join(' + ');
+        $('stepTitle').textContent = `Step ${step + 1} of ${moves.length} — Drag (R${activeMove.r1 + 1}, C${activeMove.c1 + 1}) → (R${activeMove.r2 + 1}, C${activeMove.c2 + 1})`;
+        $('stepEq').textContent = `${eq} = ${boxSum}`;
+        $('stepEq').style.display = 'inline-block';
+      } else {
+        $('stepTitle').textContent = `Done! Cleared ${state.solution.cleared} / ${state.solution.total} tiles in ${moves.length} moves.`;
+        $('stepEq').style.display = 'none';
+      }
+
+      // Sidebar highlighting
+      moves.forEach((_, idx) => {
+        const el = $(`step-item-${idx}`);
+        if (!el) return;
+        el.classList.toggle('done', idx < step);
+        el.classList.toggle('active', idx === step);
+      });
+      if (activeMove) {
+        const actEl = $(`step-item-${step}`);
+        if (actEl) actEl.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+
+      // Draw drag box overlay on Grid View
+      drawGridOverlay(activeMove, boxTerms, boxSum);
+      // Draw drag box overlay on Screenshot View
+      if (state.viewMode === 'image') {
+        drawImageOverlay(alive, activeMove, boxTerms, boxSum);
+      }
+    }
+
+    function drawGridOverlay(mv, boxTerms, boxSum) {
+      const svg = $('gridOverlaySvg');
+      const pill = $('dragSumPill');
+      svg.innerHTML = '';
+      if (!mv || state.editMode) {
+        pill.style.display = 'none';
+        return;
+      }
+      const t1 = $(`tile-${mv.r1}-${mv.c1}`);
+      const t2 = $(`tile-${mv.r2}-${mv.c2}`);
+      if (!t1 || !t2) {
+        pill.style.display = 'none';
+        return;
+      }
+
+      const x = t1.offsetLeft - 4;
+      const y = t1.offsetTop - 4;
+      const w = (t2.offsetLeft + t2.offsetWidth) - t1.offsetLeft + 8;
+      const h = (t2.offsetTop + t2.offsetHeight) - t1.offsetTop + 8;
+
+      const cx1 = t1.offsetLeft + t1.offsetWidth / 2;
+      const cy1 = t1.offsetTop + t1.offsetHeight / 2;
+      const cx2 = t2.offsetLeft + t2.offsetWidth / 2;
+      const cy2 = t2.offsetTop + t2.offsetHeight / 2;
+
+      svg.innerHTML = `
+        <defs>
+          <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto">
+            <polygon points="0 0, 8 3, 0 6" fill="#fbbf24" />
+          </marker>
+        </defs>
+        <rect class="drag-box-rect-bg" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" />
+        <rect class="drag-box-rect" x="${x}" y="${y}" width="${w}" height="${h}" rx="9" />
+        <line class="drag-arrow" x1="${cx1}" y1="${cy1}" x2="${cx2}" y2="${cy2}" marker-end="url(#arrowhead)" />
+        <circle cx="${cx1}" cy="${cy1}" r="4.5" fill="#fbbf24" />
+      `;
+
+      // Floating sum pill anchored cleanly above (or below if top row) the highlighted rectangle
+      pill.textContent = `#${state.step + 1}: ${boxTerms.join('+')} = ${boxSum}`;
+      pill.style.left = `${x + w / 2}px`;
+      if (y > 26) {
+        pill.style.top = `${y - 6}px`;
+        pill.style.transform = 'translate(-50%, -100%)';
+      } else {
+        pill.style.top = `${y + h + 6}px`;
+        pill.style.transform = 'translate(-50%, 0%)';
+      }
+      pill.style.display = 'block';
+    }
+
+    function drawImageOverlay(alive, mv, boxTerms, boxSum) {
+      const img = $('sourceImg');
+      const canvas = $('imgOverlayCanvas');
+      const ext = state.extracted;
+      if (!ext || !img.naturalWidth) return;
+
+      canvas.width = ext.image_width;
+      canvas.height = ext.image_height;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Completely erase cleared tiles using the exact game background color (so cleared tiles vanish!)
+      const bg = ext.bg_color || [162, 178, 159];
+      ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
+      for (let r = 0; r < ext.rows; r++) {
+        const [y0, y1] = ext.row_bounds[r];
+        for (let c = 0; c < ext.cols; c++) {
+          if (!alive[r][c]) {
+            const [x0, x1] = ext.col_bounds[c];
+            ctx.fillRect(x0 - 2, y0 - 2, x1 - x0 + 5, y1 - y0 + 5);
+          }
+        }
+      }
+
+      if (mv) {
+        const x0 = ext.col_bounds[mv.c1][0] - 4;
+        const y0 = ext.row_bounds[mv.r1][0] - 4;
+        const x1 = ext.col_bounds[mv.c2][1] + 4;
+        const y1 = ext.row_bounds[mv.r2][1] + 4;
+
+        // Highlight entire summed-10 rectangle
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.28)';
+        ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+
+        ctx.strokeStyle = '#10b981';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+        ctx.strokeStyle = '#a7f3d0';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+
+        // Drag line from top-left tile center to bottom-right tile center
+        const cx1 = (ext.col_bounds[mv.c1][0] + ext.col_bounds[mv.c1][1]) / 2;
+        const cy1 = (ext.row_bounds[mv.r1][0] + ext.row_bounds[mv.r1][1]) / 2;
+        const cx2 = (ext.col_bounds[mv.c2][0] + ext.col_bounds[mv.c2][1]) / 2;
+        const cy2 = (ext.row_bounds[mv.r2][0] + ext.row_bounds[mv.r2][1]) / 2;
+
+        ctx.strokeStyle = '#fbbf24';
+        ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(cx1, cy1);
+        ctx.lineTo(cx2, cy2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#fbbf24';
+        ctx.beginPath();
+        ctx.arc(cx1, cy1, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp sum pill drawn on canvas
+        const label = `#${state.step + 1}: ${boxTerms.join('+')} = ${boxSum}`;
+        ctx.font = 'bold 15px ui-monospace, SFMono-Regular, monospace';
+        const tw = ctx.measureText(label).width;
+        const pw = tw + 18;
+        const ph = 26;
+        const px = Math.max(4, Math.min(canvas.width - pw - 4, (x0 + x1) / 2 - pw / 2));
+        const py = y0 > ph + 8 ? y0 - ph - 6 : y1 + 6;
+
+        ctx.fillStyle = '#064e3b';
+        ctx.strokeStyle = '#34d399';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.roundRect(px, py, pw, ph, 13);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#ecfdf5';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, px + pw / 2, py + ph / 2);
+      }
+    }
+
+    // View mode switching
+    function setViewMode(mode) {
+      state.viewMode = mode;
+      $('viewGridBtn').classList.toggle('active', mode === 'grid');
+      $('viewImgBtn').classList.toggle('active', mode === 'image');
+      $('gridWrap').style.display = mode === 'grid' ? 'inline-block' : 'none';
+      $('imgOverlayWrap').style.display = mode === 'image' ? 'inline-block' : 'none';
+      renderStep();
+    }
+    $('viewGridBtn').addEventListener('click', () => setViewMode('grid'));
+    $('viewImgBtn').addEventListener('click', () => setViewMode('image'));
+    $('sourceImg').addEventListener('load', () => {
+      if (state.viewMode === 'image') renderStep();
+    });
+
+    // Edit mode
+    $('btnEditMode').addEventListener('click', () => {
+      state.editMode = !state.editMode;
+      $('btnEditMode').textContent = state.editMode ? 'Done Editing' : 'Edit Digits';
+      if (state.editMode) setViewMode('grid');
+      renderStep();
+    });
+    $('btnResolve').addEventListener('click', resolveEditedGrid);
+
+    // Playback controls
+    function nextStep() {
+      if (!state.solution) return;
+      if (state.step < state.solution.moves.length) {
+        const clearedMove = state.solution.moves[state.step];
+        state.step++;
+        renderStep(clearedMove);
+      } else {
+        stopAutoPlay();
+      }
+    }
+    function prevStep() {
+      if (!state.solution) return;
+      if (state.step > 0) {
+        state.step--;
+        renderStep();
+      }
+    }
+    function toggleAutoPlay() {
+      if (!state.solution) return;
+      if (state.playing) {
+        stopAutoPlay();
+      } else {
+        if (state.step >= state.solution.moves.length) state.step = 0;
+        state.playing = true;
+        $('btnPlay').textContent = '⏸ Pause';
+        renderStep();
+        state.playTimer = setInterval(nextStep, state.playSpeedMs);
+      }
+    }
+    function stopAutoPlay() {
+      state.playing = false;
+      $('btnPlay').textContent = '▶ Auto';
+      if (state.playTimer) {
+        clearInterval(state.playTimer);
+        state.playTimer = null;
+      }
+    }
+
+    $('btnNext').addEventListener('click', () => { stopAutoPlay(); nextStep(); });
+    $('btnPrev').addEventListener('click', () => { stopAutoPlay(); prevStep(); });
+    $('btnReset').addEventListener('click', () => { stopAutoPlay(); state.step = 0; renderStep(); });
+    $('btnPlay').addEventListener('click', toggleAutoPlay);
+    $('scrubber').addEventListener('input', (e) => {
+      stopAutoPlay();
+      state.step = parseInt(e.target.value, 10);
+      renderStep();
+    });
+    $('speedSlider').addEventListener('input', (e) => {
+      state.playSpeedMs = parseInt(e.target.value, 10);
+      $('speedLabel').textContent = (state.playSpeedMs / 1000).toFixed(1) + 's';
+      if (state.playing) {
+        clearInterval(state.playTimer);
+        state.playTimer = setInterval(nextStep, state.playSpeedMs);
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (!state.solution || e.target.tagName === 'INPUT') return;
+      if (e.code === 'Space' || e.code === 'ArrowRight') {
+        e.preventDefault();
+        stopAutoPlay();
+        nextStep();
+      } else if (e.code === 'ArrowLeft') {
+        e.preventDefault();
+        stopAutoPlay();
+        prevStep();
+      } else if (e.key === 'p' || e.key === 'P') {
+        toggleAutoPlay();
+      } else if (e.key === 'r' || e.key === 'R') {
+        stopAutoPlay();
+        state.step = 0;
+        renderStep();
+      } else if (e.key === 'v' || e.key === 'V') {
+        setViewMode(state.viewMode === 'grid' ? 'image' : 'grid');
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      if (state.solution) renderStep();
+    });
+  </script>
+</body>
+</html>
